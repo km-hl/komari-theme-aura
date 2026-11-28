@@ -3,7 +3,7 @@ import { latencyHeatColor } from "@/utils/metricTone";
 import type { PingOverviewBucket } from "@/types/komari";
 
 interface MiniBarsProps {
-  /** Raw latency values (ms) ordered oldest→newest. Values ≤0 are treated as lost and dimmed. */
+  /** Raw latency values (ms) ordered oldest→newest. Negative values are treated as lost and dimmed. */
   values: number[];
   /** Denominator for 0..1 normalization (use the max across the window). */
   max: number;
@@ -26,21 +26,24 @@ export function MiniBars({
   redrawKey,
   onHoverIndex,
 }: MiniBarsProps) {
-  const bars: Array<{ value: number; bucket: PingOverviewBucket | null; hasSamples: boolean; tone: string }> =
+  const bars: Array<{ value: number | null; bucket: PingOverviewBucket | null; hasSamples: boolean; tone: string }> =
     buckets && buckets.length > 0
       ? buckets.map((bucket) => {
-          const value = bucket.value ?? 0;
+          const value =
+            bucket.value != null && Number.isFinite(bucket.value) && bucket.value >= 0
+              ? bucket.value
+              : null;
           return {
             value,
             bucket,
             hasSamples: bucket.total > 0,
-            tone: latencyHeatColor(bucket.value),
+            tone: latencyHeatColor(value),
           };
         })
       : (() => {
           const fallbackTone = latencyHeatColor(lastValue);
           const nextBars: Array<{
-            value: number;
+            value: number | null;
             bucket: PingOverviewBucket | null;
             hasSamples: boolean;
             tone: string;
@@ -49,7 +52,7 @@ export function MiniBars({
           if (values.length === 0) {
             for (let i = 0; i < count; i++) {
               nextBars.push({
-                value: 0,
+                value: null,
                 bucket: null,
                 hasSamples: false,
                 tone: fallbackTone,
@@ -62,18 +65,19 @@ export function MiniBars({
             const padding = count - values.length;
             for (let i = 0; i < padding; i++) {
               nextBars.push({
-                value: 0,
+                value: null,
                 bucket: null,
                 hasSamples: false,
                 tone: fallbackTone,
               });
             }
             values.forEach((value) => {
+              const validValue = Number.isFinite(value) && value >= 0 ? value : null;
               nextBars.push({
-                value,
+                value: validValue,
                 bucket: null,
                 hasSamples: true,
-                tone: latencyHeatColor(value > 0 ? value : lastValue),
+                tone: latencyHeatColor(validValue ?? lastValue),
               });
             });
             return nextBars;
@@ -84,15 +88,15 @@ export function MiniBars({
             const start = Math.floor(i * bucketSize);
             const end = Math.floor((i + 1) * bucketSize);
             const slice = values.slice(start, end);
-            const positive = slice.filter((v) => v > 0);
-            const avg = positive.length
-              ? positive.reduce((a, b) => a + b, 0) / positive.length
-              : 0;
+            const valid = slice.filter((v) => Number.isFinite(v) && v >= 0);
+            const avg = valid.length
+              ? valid.reduce((a, b) => a + b, 0) / valid.length
+              : null;
             nextBars.push({
               value: avg,
               bucket: null,
               hasSamples: slice.length > 0,
-              tone: latencyHeatColor(avg > 0 ? avg : lastValue),
+              tone: latencyHeatColor(avg ?? lastValue),
             });
           }
           return nextBars;
@@ -116,10 +120,11 @@ export function MiniBars({
         const inactiveColor = resolveCssColor("var(--progress-bg)");
         const gap = bars.length > 48 ? 1 : 2;
         const barWidth = Math.max(1, (width - gap * (bars.length - 1)) / Math.max(1, bars.length));
+        const safeMax = Math.max(1, max);
 
         bars.forEach(({ value, tone }, index) => {
-          const has = value > 0;
-          const barHeight = height * (has ? Math.max(0.2, Math.min(1, value / max)) : 0.25);
+          const has = value != null && value >= 0;
+          const barHeight = height * (has ? Math.max(0.2, Math.min(1, value / safeMax)) : 0.25);
           const x = index * (barWidth + gap);
           const y = height - barHeight;
 

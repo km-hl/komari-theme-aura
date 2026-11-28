@@ -69,7 +69,7 @@ function formatBucketWindow(bucket: PingOverviewBucket | null) {
 function formatLatencyBucketSummary(bucket: PingOverviewBucket | null) {
   if (!bucket) return "—";
   if (bucket.value != null) {
-    return `${bucket.value.toFixed(1)} ms`;
+    return bucket.value === 0 ? "<1 ms" : `${bucket.value.toFixed(1)} ms`;
   }
   return bucket.total > 0 ? "失败" : "无样本";
 }
@@ -450,7 +450,7 @@ function PingSlotRow({
             <span className="server-health-value tabular" style={{ color: latencyColor }}>
               {slot.lastValue != null ? (
                 <>
-                  {Math.round(slot.lastValue)}
+                  {slot.lastValue === 0 ? "<1" : Math.round(slot.lastValue)}
                   <span className="server-health-unit">ms</span>
                 </>
               ) : (

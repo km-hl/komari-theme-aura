@@ -3,7 +3,7 @@
   <p>一款为 <a href="https://github.com/komari-monitor/komari">Komari Monitor</a> 打造的现代化探针监控主题。</p>
 
   <p>
-    <img alt="版本" src="https://img.shields.io/badge/version-v1.0.70-blue.svg" />
+    <img alt="版本" src="https://img.shields.io/badge/version-v1.0.71-blue.svg" />
     <img alt="React" src="https://img.shields.io/badge/React-19-61dafb.svg?logo=react" />
     <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind-v4-38b2ac.svg?logo=tailwind-css" />
   </p>

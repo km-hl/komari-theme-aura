@@ -52,6 +52,11 @@ function percentile(values: number[], ratio: number) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * weight;
 }
 
+function formatPingLatency(value: number | null | undefined, digits = 1) {
+  if (value == null || !Number.isFinite(value) || value < 0) return "—";
+  return value === 0 ? "<1 ms" : `${value.toFixed(digits)} ms`;
+}
+
 export function PingChart({
   uuid,
   hours,
@@ -143,7 +148,7 @@ export function PingChart({
       const interval = Math.max(task.interval > 0 ? task.interval : 0, detectedInterval);
       let points: TimedMetricPoint[] = records.map((record) => ({
         time: record.time,
-        value: record.value > 0 ? record.value : null,
+        value: record.value >= 0 ? record.value : null,
       }));
 
       points = insertMetricGapSentinels(points, {
@@ -178,7 +183,7 @@ export function PingChart({
           ? ((chart[index + 1] as Array<number | null | undefined>) ?? [])
           : [],
       )
-      .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0);
     if (values.length === 0) return [0, 100];
     const min = Math.min(...values);
     const max = Math.max(...values);
@@ -217,7 +222,7 @@ export function PingChart({
           grid: { stroke: grid, width: 1 },
           ticks: { stroke: grid },
           size: 54,
-          values: (_self, splits) => splits.map((value) => (value === 0 ? "" : `${Math.round(value)} ms`)),
+          values: (_self, splits) => splits.map((value) => `${Math.round(value)} ms`),
         },
       ],
       series: [
@@ -259,7 +264,7 @@ export function PingChart({
               const value = currentChart[taskIndex + 1]?.[idx] as number | null | undefined;
               return {
                 label: taskLabels.get(task.id) ?? `任务 #${task.id}`,
-                value: value == null ? "—" : `${value.toFixed(1)} ms`,
+                value: formatPingLatency(value, 1),
                 color: taskColors.get(task.id) ?? colorForTask(taskIndex),
               };
             });
@@ -300,9 +305,9 @@ export function PingChart({
     return tasks.map((task, index) => {
       const records = grouped.get(task.id) ?? [];
       const positives = records
-        .filter((record) => record.value > 0)
+        .filter((record) => record.value >= 0)
         .map((record) => record.value);
-      const latest = [...records].reverse().find((record) => record.value > 0)?.value ?? null;
+      const latest = [...records].reverse().find((record) => record.value >= 0)?.value ?? null;
       const avg = positives.length
         ? positives.reduce((sum, value) => sum + value, 0) / positives.length
         : null;
@@ -310,9 +315,9 @@ export function PingChart({
       const max = positives.length ? Math.max(...positives) : null;
       const p50 = percentile(positives, 0.5);
       const p99 = percentile(positives, 0.99);
-      const volatility = p50 && p50 > 0 && p99 ? p99 / p50 : null;
+      const volatility = p50 != null && p50 > 0 && p99 != null ? p99 / p50 : null;
       const total = records.length;
-      const lost = records.filter((record) => record.value <= 0).length;
+      const lost = records.filter((record) => record.value < 0).length;
       const loss = total > 0 ? (lost / total) * 100 : task.loss;
       return {
         ...task,
@@ -412,7 +417,7 @@ export function PingChart({
               aria-pressed={visible}
               onClick={() => toggleTask(task.id)}
               style={{ borderColor: visible ? task.color : "var(--border-subtle)" }}
-              title={`最小 ${task.min != null ? `${task.min.toFixed(1)} ms` : "—"} | 最大 ${task.max != null ? `${task.max.toFixed(1)} ms` : "—"} | 样本 ${task.total ?? 0} | 间隔 ${task.interval}s`}
+              title={`最小 ${formatPingLatency(task.min, 1)} | 最大 ${formatPingLatency(task.max, 1)} | 样本 ${task.total ?? 0} | 间隔 ${task.interval}s`}
             >
               <div className="instance-ping-task-head">
                 <span className="instance-ping-task-name">{taskLabels.get(task.id) ?? `任务 #${task.id}`}</span>
@@ -420,18 +425,18 @@ export function PingChart({
                   className="instance-ping-task-primary"
                   style={{ color: task.latest != null ? latencyHeatColor(task.latest) : "var(--text-tertiary)" }}
                 >
-                  {task.latest != null ? `${task.latest.toFixed(1)} ms` : "—"}
+                  {formatPingLatency(task.latest, 1)}
                 </span>
               </div>
               <div className="instance-ping-task-stats">
-                <span>均值 {task.avg != null ? `${task.avg.toFixed(1)} ms` : "—"}</span>
+                <span>均值 {formatPingLatency(task.avg, 1)}</span>
                 <span style={{ color: lossHeatColor(task.loss) }}>丢包 {task.loss.toFixed(1)}%</span>
-                <span>p99 {task.p99 != null ? `${task.p99.toFixed(0)} ms` : "—"}</span>
+                <span>p99 {formatPingLatency(task.p99, 0)}</span>
                 <span>抖动 {task.volatility != null ? task.volatility.toFixed(2) : "—"}</span>
               </div>
               <div className="instance-ping-task-meta">
-                <span>min {task.min != null ? `${task.min.toFixed(0)} ms` : "—"}</span>
-                <span>max {task.max != null ? `${task.max.toFixed(0)} ms` : "—"}</span>
+                <span>min {formatPingLatency(task.min, 0)}</span>
+                <span>max {formatPingLatency(task.max, 0)}</span>
                 <span>样本 {task.total ?? 0}</span>
                 <span>{task.interval}s</span>
               </div>
